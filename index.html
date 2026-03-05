@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doby Temp Mail</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Poppins,sans-serif;}
+body{
+height:100vh;display:flex;justify-content:center;align-items:center;
+background:linear-gradient(135deg,#667eea,#764ba2);
+transition:0.4s;
+}
+.dark{background:#0f172a;color:white;}
+.container{
+width:95%;max-width:950px;
+background:rgba(255,255,255,0.15);
+backdrop-filter:blur(25px);
+border-radius:25px;
+padding:30px;
+box-shadow:0 20px 60px rgba(0,0,0,.3);
+color:white;
+transition:.3s;
+}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;}
+.logo{font-size:28px;font-weight:600;display:flex;align-items:center;gap:10px;}
+.toggle{
+background:white;color:black;border:none;padding:8px 18px;border-radius:30px;cursor:pointer;font-weight:600;transition:.3s;
+}
+.toggle:hover{transform:scale(1.05);}
+.email-box{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px;}
+.email-box input{flex:1;padding:14px;border:none;border-radius:12px;font-size:16px;transition:.3s;}
+.btn{display:flex;align-items:center;gap:6px;border:none;padding:12px 16px;border-radius:12px;font-weight:600;cursor:pointer;color:white;box-shadow:0 8px 20px rgba(0,0,0,.25);transition:.25s;}
+.btn:hover{transform:translateY(-3px) scale(1.05);}
+.btn:active{transform:translateY(0) scale(0.98);}
+.copy{background:linear-gradient(45deg,#22c55e,#16a34a);}
+.refresh{background:linear-gradient(45deg,#3b82f6,#2563eb);}
+.delete{background:linear-gradient(45deg,#ef4444,#dc2626);}
+.timer{margin-bottom:15px;font-size:14px;}
+.inbox{background:white;color:black;border-radius:15px;padding:15px;max-height:250px;overflow:auto;opacity:0;animation:fadeIn 0.5s forwards;}
+.dark .inbox{background:#0f172a;color:white;}
+.mail{padding:10px;border-bottom:1px solid #ddd;cursor:pointer;transition:.2s;}
+.mail:hover{background:#f1f5f9;}
+.dark .mail:hover{background:#1e293b;}
+.message{margin-top:15px;background:white;color:black;border-radius:15px;padding:15px;min-height:120px;opacity:0;animation:fadeIn 0.5s forwards;}
+.dark .message{background:#0f172a;color:white;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:translateY(0);}}
+footer{text-align:center;margin-top:10px;font-size:12px;opacity:.7;}
+.loading{display:none;margin-bottom:10px;font-style:italic;}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+<header>
+<div class="logo">📨 Doby Temp Mail</div>
+<button class="toggle" onclick="toggleDark()">🌙 Mode</button>
+</header>
+
+<div class="email-box">
+<input id="email" readonly>
+<button class="btn copy" onclick="copyEmail()">📋 Copy</button>
+<button class="btn refresh" onclick="loadInbox()">🔄 Refresh</button>
+<button class="btn delete" onclick="newEmail()">❌ Delete</button>
+</div>
+
+<div class="timer">Email Age: <span id="age">0</span> sec</div>
+<div class="loading" id="loading">Loading messages...</div>
+<div class="inbox" id="inbox">No messages yet</div>
+<div class="message" id="message">Select message to read</div>
+<footer>Doby Temporary Mail Service</footer>
+</div>
+
+<audio id="sound"><source src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+
+<script>
+let email="",login="",domain="",startTime=0,lastCount=0;
+const domains=["1secmail.com","1secmail.org","1secmail.net","esiix.com","wwjmp.com"];
+
+function generateEmail(){
+login="doby"+Math.floor(Math.random()*99999);
+domain=domains[Math.floor(Math.random()*domains.length)];
+email=login+"@"+domain;
+startTime=Date.now();
+localStorage.setItem("tempEmail",email);
+localStorage.setItem("startTime",startTime);
+}
+
+function loadSaved(){
+let saved=localStorage.getItem("tempEmail");
+if(saved){
+email=saved;
+login=email.split("@")[0];
+domain=email.split("@")[1];
+startTime=parseInt(localStorage.getItem("startTime"));
+}else generateEmail();
+document.getElementById("email").value=email;
+loadInbox();
+}
+
+function newEmail(){
+localStorage.removeItem("tempEmail");
+generateEmail();
+document.getElementById("email").value=email;
+loadInbox();
+}
+
+function copyEmail(){navigator.clipboard.writeText(email);alert("Email Copied!");}
+
+function toggleDark(){document.body.classList.toggle("dark");}
+
+function updateTimer(){document.getElementById("age").innerText=Math.floor((Date.now()-startTime)/1000);}
+
+async function loadInbox(){
+document.getElementById("loading").style.display="block";
+let res=await fetch(`https://www.1secmail.com/api/v1/?action=getMessages&login=${login}&domain=${domain}`);
+let data=await res.json();
+document.getElementById("loading").style.display="none";
+let inbox=document.getElementById("inbox"); inbox.innerHTML=""; lastCount=data.length;
+if(data.length==0){inbox.innerHTML="No messages"; return;}
+data.forEach(async m=>{
+let res2=await fetch(`https://www.1secmail.com/api/v1/?action=readMessage&login=${login}&domain=${domain}&id=${m.id}`);
+let mail=await res2.json();
+if(lastCount>0) document.getElementById("sound").play();
+inbox.innerHTML+=`<div class="mail"><b>From:</b> ${mail.from}<br><b>Subject:</b> ${mail.subject}</b><hr>${mail.textBody||mail.htmlBody}</div>`;
+});
+}
+
+loadSaved(); setInterval(loadInbox,3000); setInterval(updateTimer,1000);
+</script>
+
+</body>
+</html>
